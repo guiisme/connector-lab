@@ -122,6 +122,13 @@ def create_app() -> FastAPI:
     @api.get(
         "/detections",
         response_model=VendorDetectionPage,
+        response_model_exclude={
+            "records": {
+                "__all__": {
+                    "rule_name",
+                },
+            },
+        },
     )
     def list_detections(
         _: Annotated[
