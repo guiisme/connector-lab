@@ -992,6 +992,58 @@ Telemetry includes only vendor-aware component names, operation, correlation
 ID, outcome, duration, failure category, and error type. Credentials, raw
 payloads, external references, and sensitive observable values remain excluded.
 
+## Versioning connector contracts
+
+Connector schema versions are represented independently from package versions,
+HTTP paths, authentication mechanisms, and vendor response models.
+
+`ContractVersion` is an immutable value object with explicit major and minor
+components:
+
+```python
+from connector_lab.contracts.version import (
+    ContractVersion,
+)
+
+supported = ContractVersion.parse("1.0")
+received = ContractVersion.parse("1.2")
+
+assert str(supported) == "1.0"
+assert supported < received
+```
+
+Only canonical `major.minor` values are accepted. Negative components,
+incomplete versions, prefixes, surrounding whitespace, and leading zeros are
+rejected.
+
+`ConnectorContractMetadata` identifies one versioned connector capability:
+
+```python
+from connector_lab.contracts.metadata import (
+    ConnectorContractMetadata,
+)
+
+metadata = ConnectorContractMetadata(
+    connector_id="vendor-detections",
+    capability="list-alerts",
+    schema_version=ContractVersion.parse("1.0"),
+)
+
+assert metadata.model_dump() == {
+    "connector_id": "vendor-detections",
+    "capability": "list-alerts",
+    "schema_version": "1.0",
+}
+```
+
+`SameMajorContractCompatibilityPolicy` treats versions with the same major
+component as potentially compatible. Different major versions are
+incompatible.
+
+A matching major version does not prove structural compatibility by itself.
+Later capabilities add vendor schema evolution, explicit incompatible-version
+errors, and executable contract fixtures.
+
 ## Connector resilience
 
 The connector retries only responses with status `429 Too Many Requests`.
@@ -1022,4 +1074,5 @@ uv run pytest
 - `src/connector_lab/mock_vendor_api`: second simulated vendor detections API
 - `src/connector_lab/normalization`: vendor adapters and normalized alert sources
 - `src/connector_lab/workflows`: canonical multi-vendor aggregation workflows
+- `src/connector_lab/contracts`: versioned connector contract primitives
 - `tests`: automated tests
