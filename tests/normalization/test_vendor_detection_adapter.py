@@ -28,11 +28,13 @@ def create_detection(
     event_time: datetime | None = None,
     observables: tuple[VendorObservable, ...] = (),
     entity_category: VendorEntityCategory = (VendorEntityCategory.WORKLOAD),
+    rule_name: str | None = None,
 ) -> VendorDetection:
     return VendorDetection(
         detection_key="DET-1001",
         event_name="Suspicious sign-in pattern",
         details=("Multiple unusual authentication attempts detected."),
+        rule_name=rule_name,
         risk_score=risk_score,
         event_time=event_time
         or datetime(
@@ -215,3 +217,18 @@ def test_vendor_detection_adapter_identifies_failure() -> None:
         adapter.normalize(detection)
 
     assert raised.value.vendor == "mock-vendor"
+
+
+def test_additive_rule_name_does_not_change_canonical_contract() -> None:
+    adapter = VendorDetectionNormalizationAdapter()
+
+    legacy_alert = adapter.normalize(
+        create_detection(),
+    )
+    additive_alert = adapter.normalize(
+        create_detection(
+            rule_name="Impossible travel sign-in",
+        ),
+    )
+
+    assert additive_alert == legacy_alert

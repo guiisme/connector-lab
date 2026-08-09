@@ -4,11 +4,14 @@ from typing import Annotated
 from fastapi import (
     Depends,
     FastAPI,
+    Header,
     HTTPException,
     Query,
     status,
 )
+from fastapi.responses import JSONResponse
 
+from connector_lab.contracts.version import ContractVersion
 from connector_lab.mock_vendor_api.auth import (
     require_vendor_api_key,
 )
@@ -20,6 +23,10 @@ from connector_lab.mock_vendor_api.models import (
     VendorObservable,
     VendorObservableKind,
 )
+
+SCHEMA_VERSION_HEADER = "X-Connector-Schema-Version"
+LEGACY_SCHEMA_VERSION = ContractVersion.parse("1.0")
+ADDITIVE_SCHEMA_VERSION = ContractVersion.parse("1.1")
 
 
 def build_detections() -> tuple[VendorDetection, ...]:
@@ -37,6 +44,7 @@ def build_detections() -> tuple[VendorDetection, ...]:
                 0,
                 tzinfo=UTC,
             ),
+            rule_name="Impossible travel sign-in",
             tenant_ref="vendor-tenant-001",
             observables=(
                 VendorObservable(
@@ -63,6 +71,7 @@ def build_detections() -> tuple[VendorDetection, ...]:
                 5,
                 tzinfo=UTC,
             ),
+            rule_name="Suspicious domain communication",
             tenant_ref="vendor-tenant-001",
             observables=(
                 VendorObservable(
@@ -112,6 +121,15 @@ def resolve_cursor(
     return start_index
 
 
+def resolve_schema_version(
+    requested_version: str | None,
+) -> ContractVersion:
+    if requested_version == str(ADDITIVE_SCHEMA_VERSION):
+        return ADDITIVE_SCHEMA_VERSION
+
+    return LEGACY_SCHEMA_VERSION
+
+
 def create_app() -> FastAPI:
     api = FastAPI(
         title="Mock Vendor Detection API",
@@ -133,7 +151,11 @@ def create_app() -> FastAPI:
             Query(ge=1, le=100),
         ] = 50,
         cursor: str | None = None,
-    ) -> VendorDetectionPage:
+        schema_version: Annotated[
+            str | None,
+            Header(alias=SCHEMA_VERSION_HEADER),
+        ] = None,
+    ) -> JSONResponse:
         start_index = resolve_cursor(cursor)
 
         if cursor is not None and start_index >= len(detections):
@@ -150,9 +172,31 @@ def create_app() -> FastAPI:
         if end_index < len(detections):
             next_cursor = f"cursor-{end_index + 1}"
 
-        return VendorDetectionPage(
+        page = VendorDetectionPage(
             records=records,
             next_cursor=next_cursor,
+        )
+        selected_version = resolve_schema_version(schema_version)
+
+        if selected_version == LEGACY_SCHEMA_VERSION:
+            payload = page.model_dump(
+                mode="json",
+                exclude={
+                    "records": {
+                        "__all__": {
+                            "rule_name",
+                        },
+                    },
+                },
+            )
+        else:
+            payload = page.model_dump(mode="json")
+
+        return JSONResponse(
+            content=payload,
+            headers={
+                SCHEMA_VERSION_HEADER: str(selected_version),
+            },
         )
 
     return api

@@ -21,8 +21,11 @@ from connector_lab.client.vendor_alerts_models import (
     VendorDetectionListRequest,
     VendorDetectionPage,
 )
+from connector_lab.contracts.version import ContractVersion
 
 DEFAULT_VENDOR_PAGE_SIZE = 50
+SCHEMA_VERSION_HEADER = "X-Connector-Schema-Version"
+SUPPORTED_VENDOR_SCHEMA_VERSION = ContractVersion.parse("1.1")
 
 
 class VendorAlertsConnector:
@@ -110,6 +113,9 @@ class VendorAlertsConnector:
                 f"{self._base_url}/detections",
                 headers={
                     "X-Vendor-API-Key": self._api_key,
+                    SCHEMA_VERSION_HEADER: str(
+                        SUPPORTED_VENDOR_SCHEMA_VERSION,
+                    ),
                 },
                 params=params,
             )

@@ -47,6 +47,10 @@ class VendorDetection(BaseModel):
     detection_key: str = Field(min_length=1)
     event_name: str = Field(min_length=1)
     details: str = Field(min_length=1)
+    rule_name: str | None = Field(
+        default=None,
+        min_length=1,
+    )
     risk_score: int = Field(ge=0, le=100)
     event_time: datetime
     tenant_ref: str = Field(min_length=1)
