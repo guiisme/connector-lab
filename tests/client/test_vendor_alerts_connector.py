@@ -32,6 +32,7 @@ async def test_list_detection_page_sends_typed_vendor_request() -> None:
         assert request.method == "GET"
         assert str(request.url) == ("https://vendor.example/detections?limit=1")
         assert request.headers["X-Vendor-API-Key"] == ("connector-lab-vendor-secret")
+        assert request.headers["X-Connector-Schema-Version"] == "1.1"
 
         return Response(
             status_code=200,
@@ -43,6 +44,7 @@ async def test_list_detection_page_sends_typed_vendor_request() -> None:
                         "details": (
                             "Multiple unusual authentication attempts detected."
                         ),
+                        "rule_name": "Impossible travel sign-in",
                         "risk_score": 85,
                         "event_time": ("2026-08-03T10:00:00Z"),
                         "tenant_ref": "vendor-tenant-001",
@@ -78,6 +80,7 @@ async def test_list_detection_page_sends_typed_vendor_request() -> None:
     assert len(page.records) == 1
 
     detection = page.records[0]
+    assert detection.rule_name == "Impossible travel sign-in"
     assert detection.detection_key == "DET-1001"
     assert detection.risk_score == 85
     assert detection.event_time == datetime(
