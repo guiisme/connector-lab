@@ -1041,8 +1041,32 @@ component as potentially compatible. Different major versions are
 incompatible.
 
 A matching major version does not prove structural compatibility by itself.
-Later capabilities add vendor schema evolution, explicit incompatible-version
-errors, and executable contract fixtures.
+Compatibility must also be demonstrated through executable consumer contract
+and integration tests.
+
+## Evolving vendor schemas additively
+
+The mock vendor detection API supports additive schema evolution through the
+`X-Connector-Schema-Version` request and response header.
+
+| Requested version | Effective version | Detection representation |
+| --- | --- | --- |
+| Header absent | `1.0` | Legacy fields only |
+| `1.0` | `1.0` | Legacy fields only |
+| `1.1` | `1.1` | Includes optional `rule_name` |
+
+The vendor alerts connector explicitly requests schema version `1.1`. Older
+consumers that omit the header continue receiving the original `1.0`
+representation without `rule_name`.
+
+Both representations validate against the connector boundary model. The
+additive field remains vendor-specific and does not alter canonical alert
+identity, severity, source metadata, evidence, resources, or deduplication.
+
+Executable contract tests cover legacy payload compatibility, additive field
+validation, API version negotiation, connector consumption, pagination, and
+end-to-end canonical normalization. Incompatible major-version handling is
+kept separate from additive same-major evolution.
 
 ## Connector resilience
 
