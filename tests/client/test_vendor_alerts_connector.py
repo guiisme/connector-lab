@@ -354,3 +354,69 @@ async def test_list_all_detections_rejects_repeated_cursor() -> None:
             await connector.list_all_detections()
 
     assert request_count == 2
+
+
+@pytest.mark.parametrize(
+    (
+        "declared_version",
+        "rule_name",
+    ),
+    [
+        ("1.0", None),
+        ("1.1", "Impossible travel sign-in"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_list_detection_page_accepts_compatible_response_versions(
+    declared_version: str,
+    rule_name: str | None,
+) -> None:
+    def handle_request(request: Request) -> Response:
+        record: dict[str, object] = {
+            "detection_key": "DET-1001",
+            "event_name": "Suspicious sign-in pattern",
+            "details": ("Multiple unusual authentication attempts detected."),
+            "risk_score": 85,
+            "event_time": "2026-08-03T10:00:00Z",
+            "tenant_ref": "vendor-tenant-001",
+            "observables": [
+                {
+                    "kind": "ip",
+                    "indicator": "192.0.2.10",
+                },
+            ],
+            "affected_entity": {
+                "category": "workload",
+                "key": "asset-001",
+                "label": "application-server-01",
+            },
+        }
+
+        if rule_name is not None:
+            record["rule_name"] = rule_name
+
+        return Response(
+            status_code=200,
+            headers={
+                "X-Connector-Schema-Version": declared_version,
+            },
+            json={
+                "records": [record],
+                "next_cursor": None,
+            },
+        )
+
+    transport = MockTransport(handle_request)
+
+    async with AsyncClient(
+        transport=transport,
+    ) as http_client:
+        connector = VendorAlertsConnector(
+            base_url="https://vendor.example",
+            api_key="connector-lab-vendor-secret",
+            http_client=http_client,
+        )
+
+        page = await connector.list_detection_page()
+
+    assert page.records[0].rule_name == rule_name
