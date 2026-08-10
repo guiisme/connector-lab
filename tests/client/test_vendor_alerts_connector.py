@@ -13,6 +13,7 @@ from httpx import (
 from connector_lab.client.errors import (
     ConnectorAuthenticationError,
     ConnectorConnectionError,
+    ConnectorContractVersionError,
     ConnectorMalformedResponseError,
     ConnectorPaginationError,
     ConnectorTimeoutError,
@@ -24,6 +25,7 @@ from connector_lab.client.vendor_alerts_models import (
     VendorEntityCategory,
     VendorObservableKind,
 )
+from connector_lab.contracts.version import ContractVersion
 
 
 @pytest.mark.asyncio
@@ -364,6 +366,7 @@ async def test_list_all_detections_rejects_repeated_cursor() -> None:
     [
         ("1.0", None),
         ("1.1", "Impossible travel sign-in"),
+        ("1.9", None),
     ],
 )
 @pytest.mark.asyncio
@@ -420,3 +423,75 @@ async def test_list_detection_page_accepts_compatible_response_versions(
         page = await connector.list_detection_page()
 
     assert page.records[0].rule_name == rule_name
+
+
+@pytest.mark.asyncio
+async def test_list_detection_page_rejects_incompatible_version_before_payload() -> (
+    None
+):
+    def handle_request(request: Request) -> Response:
+        return Response(
+            status_code=200,
+            headers={
+                "X-Connector-Schema-Version": "2.0",
+            },
+            content=b"api-secret raw-sensitive-payload",
+        )
+
+    transport = MockTransport(handle_request)
+
+    async with AsyncClient(
+        transport=transport,
+    ) as http_client:
+        connector = VendorAlertsConnector(
+            base_url="https://vendor.example",
+            api_key="connector-lab-vendor-secret",
+            http_client=http_client,
+        )
+
+        with pytest.raises(
+            ConnectorContractVersionError,
+            match=("mock-vendor returned an incompatible connector contract version"),
+        ) as raised:
+            await connector.list_detection_page()
+
+    assert raised.value.vendor == "mock-vendor"
+    assert raised.value.supported_version == ContractVersion.parse("1.1")
+    assert raised.value.received_version == ContractVersion.parse("2.0")
+
+    representation = repr(raised.value) + repr(vars(raised.value))
+
+    assert "api-secret" not in representation
+    assert "raw-sensitive-payload" not in representation
+
+
+@pytest.mark.asyncio
+async def test_list_detection_page_rejects_malformed_contract_version() -> None:
+    def handle_request(request: Request) -> Response:
+        return Response(
+            status_code=200,
+            headers={
+                "X-Connector-Schema-Version": "v1",
+            },
+            json={
+                "records": [],
+                "next_cursor": None,
+            },
+        )
+
+    transport = MockTransport(handle_request)
+
+    async with AsyncClient(
+        transport=transport,
+    ) as http_client:
+        connector = VendorAlertsConnector(
+            base_url="https://vendor.example",
+            api_key="connector-lab-vendor-secret",
+            http_client=http_client,
+        )
+
+        with pytest.raises(
+            ConnectorMalformedResponseError,
+            match="Vendor alerts schema version is malformed",
+        ):
+            await connector.list_detection_page()
