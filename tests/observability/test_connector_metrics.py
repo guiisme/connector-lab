@@ -40,6 +40,7 @@ def test_metrics_recorder_returns_immutable_typed_snapshot() -> None:
         0.25,
         0.5,
     )
+    assert snapshot.contract_version_failures == 0
 
     recorder.record(
         ConnectorMetricObservation(
@@ -85,3 +86,22 @@ def test_snapshot_preserves_correlated_metric_observations() -> None:
     )
 
     assert snapshot.observations == (observation,)
+
+
+def test_metrics_recorder_counts_contract_version_failures() -> None:
+    recorder = InMemoryConnectorMetricsRecorder()
+    recorder.record(
+        ConnectorMetricObservation(
+            component=("multi_vendor_alert_normalization:mock-vendor"),
+            operation="list_normalized_alerts",
+            outcome=ConnectorMetricOutcome.FAILED,
+            duration_seconds=0.5,
+            failure_category=(ConnectorFailureCategory.CONTRACT_VERSION),
+        ),
+    )
+
+    snapshot = recorder.snapshot()
+
+    assert snapshot.total_requests == 1
+    assert snapshot.failed_requests == 1
+    assert snapshot.contract_version_failures == 1

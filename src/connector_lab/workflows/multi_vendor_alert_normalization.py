@@ -3,6 +3,9 @@ from time import monotonic
 from typing import Protocol
 from uuid import uuid4
 
+from connector_lab.client.errors import (
+    ConnectorContractVersionError,
+)
 from connector_lab.domain.security_alert import (
     CanonicalSecurityAlert,
 )
@@ -140,6 +143,14 @@ class MultiVendorAlertNormalizationWorkflow:
                             message=("Conflicting canonical alert identity"),
                         )
             except Exception as error:
+                failure_category = ConnectorFailureCategory.OTHER
+
+                if isinstance(
+                    error,
+                    ConnectorContractVersionError,
+                ):
+                    failure_category = ConnectorFailureCategory.CONTRACT_VERSION
+
                 self._record_event(
                     vendor=source.vendor,
                     correlation_id=correlation_id,
@@ -151,7 +162,7 @@ class MultiVendorAlertNormalizationWorkflow:
                     correlation_id=correlation_id,
                     started_at=started_at,
                     outcome=ConnectorMetricOutcome.FAILED,
-                    failure_category=(ConnectorFailureCategory.OTHER),
+                    failure_category=failure_category,
                 )
                 raise
 

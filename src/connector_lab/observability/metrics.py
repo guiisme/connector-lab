@@ -16,6 +16,7 @@ class ConnectorFailureCategory(StrEnum):
     JOB_TIMEOUT = "job_timeout"
     JOB_FAILED = "job_failed"
     JOB_CANCELLED = "job_cancelled"
+    CONTRACT_VERSION = "contract_version"
     OTHER = "other"
 
 
@@ -40,6 +41,7 @@ class ConnectorTelemetrySnapshot(BaseModel):
     connection_failures: int
     request_timeouts: int
     job_timeouts: int
+    contract_version_failures: int
     durations_seconds: tuple[float, ...]
     observations: tuple[ConnectorMetricObservation, ...]
 
@@ -68,6 +70,7 @@ class InMemoryConnectorMetricsRecorder:
         self._connection_failures = 0
         self._request_timeouts = 0
         self._job_timeouts = 0
+        self._contract_version_failures = 0
         self._durations_seconds: list[float] = []
         self._observations: list[ConnectorMetricObservation] = []
 
@@ -97,6 +100,8 @@ class InMemoryConnectorMetricsRecorder:
             self._request_timeouts += 1
         elif observation.failure_category is ConnectorFailureCategory.JOB_TIMEOUT:
             self._job_timeouts += 1
+        elif observation.failure_category is ConnectorFailureCategory.CONTRACT_VERSION:
+            self._contract_version_failures += 1
 
     def snapshot(self) -> ConnectorTelemetrySnapshot:
         return ConnectorTelemetrySnapshot(
@@ -106,6 +111,7 @@ class InMemoryConnectorMetricsRecorder:
             authentication_failures=(self._authentication_failures),
             connection_failures=self._connection_failures,
             request_timeouts=self._request_timeouts,
+            contract_version_failures=(self._contract_version_failures),
             job_timeouts=self._job_timeouts,
             durations_seconds=tuple(
                 self._durations_seconds,
