@@ -1065,8 +1065,42 @@ identity, severity, source metadata, evidence, resources, or deduplication.
 
 Executable contract tests cover legacy payload compatibility, additive field
 validation, API version negotiation, connector consumption, pagination, and
-end-to-end canonical normalization. Incompatible major-version handling is
-kept separate from additive same-major evolution.
+end-to-end canonical normalization.
+
+Breaking major versions are rejected explicitly at the connector boundary
+before vendor payload validation or normalization.
+
+## Rejecting incompatible connector contracts
+
+The vendor alerts connector validates the declared response contract version
+before decoding the response body.
+
+| Declared response version | Connector behavior |
+| --- | --- |
+| Header absent | Treat as legacy `1.0` |
+| `1.0` | Accept as same-major compatible |
+| `1.1` | Accept as the currently supported contract |
+| Other canonical `1.x` | Accept through the same-major policy |
+| `2.0` | Raise `ConnectorContractVersionError` |
+| Malformed value | Raise `ConnectorMalformedResponseError` |
+
+`ConnectorContractVersionError` preserves only safe structured context:
+
+- vendor identity
+- supported contract version
+- received contract version
+
+Credentials, response bodies, observables, external references, and raw vendor
+payloads are excluded from the error representation and telemetry.
+
+Contract validation occurs after HTTP status handling and before JSON decoding.
+An incompatible response therefore cannot reach Pydantic vendor models,
+normalized alert sources, normalization adapters, or canonical workflows.
+
+The multi-vendor workflow records incompatible contracts using the structured
+error type `ConnectorContractVersionError` and metric failure category
+`contract_version`. The in-memory telemetry snapshot exposes the aggregate
+`contract_version_failures` counter without retaining sensitive failure data.
 
 ## Connector resilience
 
