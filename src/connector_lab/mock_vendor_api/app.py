@@ -27,6 +27,7 @@ from connector_lab.mock_vendor_api.models import (
 SCHEMA_VERSION_HEADER = "X-Connector-Schema-Version"
 LEGACY_SCHEMA_VERSION = ContractVersion.parse("1.0")
 ADDITIVE_SCHEMA_VERSION = ContractVersion.parse("1.1")
+INCOMPATIBLE_SCHEMA_VERSION = ContractVersion.parse("2.0")
 
 
 def build_detections() -> tuple[VendorDetection, ...]:
@@ -127,6 +128,9 @@ def resolve_schema_version(
     if requested_version == str(ADDITIVE_SCHEMA_VERSION):
         return ADDITIVE_SCHEMA_VERSION
 
+    if requested_version == str(INCOMPATIBLE_SCHEMA_VERSION):
+        return INCOMPATIBLE_SCHEMA_VERSION
+
     return LEGACY_SCHEMA_VERSION
 
 
@@ -178,7 +182,18 @@ def create_app() -> FastAPI:
         )
         selected_version = resolve_schema_version(schema_version)
 
-        if selected_version == LEGACY_SCHEMA_VERSION:
+        if selected_version == INCOMPATIBLE_SCHEMA_VERSION:
+            payload = {
+                "items": [
+                    {
+                        "id": record.detection_key,
+                        "risk": record.risk_score,
+                    }
+                    for record in records
+                ],
+                "continuation": next_cursor,
+            }
+        elif selected_version == LEGACY_SCHEMA_VERSION:
             payload = page.model_dump(
                 mode="json",
                 exclude={

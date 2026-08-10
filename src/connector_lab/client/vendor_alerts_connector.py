@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from connector_lab.client.errors import (
     ConnectorAuthenticationError,
     ConnectorConnectionError,
+    ConnectorContractVersionError,
     ConnectorMalformedResponseError,
     ConnectorPaginationError,
     ConnectorTimeoutError,
@@ -21,10 +22,16 @@ from connector_lab.client.vendor_alerts_models import (
     VendorDetectionListRequest,
     VendorDetectionPage,
 )
+from connector_lab.contracts.compatibility import (
+    ContractCompatibilityPolicy,
+    SameMajorContractCompatibilityPolicy,
+)
 from connector_lab.contracts.version import ContractVersion
 
 DEFAULT_VENDOR_PAGE_SIZE = 50
+VENDOR = "mock-vendor"
 SCHEMA_VERSION_HEADER = "X-Connector-Schema-Version"
+LEGACY_VENDOR_SCHEMA_VERSION = ContractVersion.parse("1.0")
 SUPPORTED_VENDOR_SCHEMA_VERSION = ContractVersion.parse("1.1")
 
 
@@ -36,6 +43,7 @@ class VendorAlertsConnector:
         api_key: str,
         http_client: AsyncClient,
         page_size: int = DEFAULT_VENDOR_PAGE_SIZE,
+        compatibility_policy: ContractCompatibilityPolicy | None = None,
     ) -> None:
         if page_size < 1 or page_size > 100:
             raise ValueError(
@@ -46,6 +54,11 @@ class VendorAlertsConnector:
         self._api_key = api_key
         self._http_client = http_client
         self._page_size = page_size
+        self._compatibility_policy = (
+            compatibility_policy
+            if compatibility_policy is not None
+            else SameMajorContractCompatibilityPolicy()
+        )
 
     async def list_detection_page(
         self,
@@ -63,6 +76,8 @@ class VendorAlertsConnector:
         response = await self._send_request(
             params=params,
         )
+
+        self._validate_response_contract(response)
 
         try:
             response_payload = response.json()
@@ -102,6 +117,36 @@ class VendorAlertsConnector:
 
             seen_cursors.add(next_cursor)
             cursor = next_cursor
+
+    def _validate_response_contract(
+        self,
+        response: Response,
+    ) -> None:
+        raw_version = response.headers.get(
+            SCHEMA_VERSION_HEADER,
+        )
+
+        if raw_version is None:
+            received_version = LEGACY_VENDOR_SCHEMA_VERSION
+        else:
+            try:
+                received_version = ContractVersion.parse(
+                    raw_version,
+                )
+            except ValueError as error:
+                raise ConnectorMalformedResponseError(
+                    "Vendor alerts schema version is malformed",
+                ) from error
+
+        if not self._compatibility_policy.is_compatible(
+            supported=SUPPORTED_VENDOR_SCHEMA_VERSION,
+            received=received_version,
+        ):
+            raise ConnectorContractVersionError(
+                vendor=VENDOR,
+                supported_version=SUPPORTED_VENDOR_SCHEMA_VERSION,
+                received_version=received_version,
+            )
 
     async def _send_request(
         self,
