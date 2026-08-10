@@ -41,9 +41,9 @@ class ConnectorTelemetrySnapshot(BaseModel):
     connection_failures: int
     request_timeouts: int
     job_timeouts: int
-    contract_version_failures: int
     durations_seconds: tuple[float, ...]
     observations: tuple[ConnectorMetricObservation, ...]
+    contract_version_failures: int = 0
 
 
 class ConnectorMetricsRecorder(Protocol):

@@ -2,6 +2,7 @@ from connector_lab.observability.metrics import (
     ConnectorFailureCategory,
     ConnectorMetricObservation,
     ConnectorMetricOutcome,
+    ConnectorTelemetrySnapshot,
     InMemoryConnectorMetricsRecorder,
 )
 
@@ -105,3 +106,19 @@ def test_metrics_recorder_counts_contract_version_failures() -> None:
     assert snapshot.total_requests == 1
     assert snapshot.failed_requests == 1
     assert snapshot.contract_version_failures == 1
+
+
+def test_telemetry_snapshot_preserves_legacy_construction() -> None:
+    snapshot = ConnectorTelemetrySnapshot(
+        total_requests=0,
+        successful_requests=0,
+        failed_requests=0,
+        authentication_failures=0,
+        connection_failures=0,
+        request_timeouts=0,
+        job_timeouts=0,
+        durations_seconds=(),
+        observations=(),
+    )
+
+    assert snapshot.contract_version_failures == 0
