@@ -1,0 +1,19 @@
+{
+  "metadata": {
+    "connector_id": "vendor-detections",
+    "capability": "list-alerts",
+    "schema_version": "2.0"
+  },
+  "response_headers": {
+    "X-Connector-Schema-Version": "2.0"
+  },
+  "response_body": {
+    "items": [
+      {
+        "id": "DET-1001",
+        "risk": 85
+      }
+    ],
+    "continuation": null
+  }
+}
