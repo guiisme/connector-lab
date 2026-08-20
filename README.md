@@ -1102,6 +1102,44 @@ error type `ConnectorContractVersionError` and metric failure category
 `contract_version`. The in-memory telemetry snapshot exposes the aggregate
 `contract_version_failures` counter without retaining sensitive failure data.
 
+## Connector contract compatibility matrix
+
+Supported connector contracts are maintained in one executable catalog backed
+by deterministic JSON fixtures.
+
+| Connector | Capability | Version | Status | Canonical behavior |
+| --- | --- | --- | --- | --- |
+| `mock-cyber-alerts` | `list-alerts` | `1.0` | Supported | Produces the canonical mock cyber alert |
+| `vendor-detections` | `list-alerts` | `1.0` | Supported | Produces the canonical vendor detection |
+| `vendor-detections` | `list-alerts` | `1.1` | Supported | Produces the same canonical alert as `1.0` |
+| `vendor-detections` | `list-alerts` | `2.0` | Incompatible | Rejected before response-body validation |
+
+The supported catalog is defined by
+`SUPPORTED_CONNECTOR_CONTRACT_CATALOG`. Contract fixtures preserve:
+
+- connector identity, capability, and schema version
+- required response and record fields
+- enum values
+- pagination metadata
+- version response headers
+- representative vendor-specific payloads
+
+The fixtures contain synthetic data only and exclude credentials, authorization
+headers, passwords, bearer tokens, and production-sensitive data.
+
+Executable compatibility tests ensure that:
+
+1. fixture inventory and supported versions remain deterministic
+2. accidental required-field and enum changes fail contract validation
+3. the original alerts connector and vendor detection contracts are represented
+4. every supported version produces the expected canonical security alert
+5. the optional vendor `rule_name` field does not change canonical output
+6. the incompatible vendor `2.0` fixture is rejected at the connector boundary
+
+Adding or removing a supported contract version requires an explicit update to
+the catalog, its deterministic fixture, canonical expectations, and this
+compatibility matrix.
+
 ## Connector resilience
 
 The connector retries only responses with status `429 Too Many Requests`.

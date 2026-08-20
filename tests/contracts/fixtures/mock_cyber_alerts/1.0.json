@@ -1,0 +1,23 @@
+{
+  "metadata": {
+    "connector_id": "mock-cyber-alerts",
+    "capability": "list-alerts",
+    "schema_version": "1.0"
+  },
+  "response_headers": {},
+  "response_body": {
+    "items": [
+      {
+        "id": "alert-001",
+        "title": "Suspicious PowerShell execution",
+        "severity": "high",
+        "status": "open",
+        "detected_at": "2026-07-31T18:00:00Z"
+      }
+    ],
+    "page": 1,
+    "page_size": 1,
+    "total": 1,
+    "has_next": false
+  }
+}
